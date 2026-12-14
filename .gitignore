@@ -1,0 +1,14 @@
+# Local references and tools
+/JSSC2021.pdf
+/.exe/
+__pycache__/
+*.py[cod]
+# Keep raw project databases and technology models on the lab server.
+*.oa
+*.scs
+*.raw/
+*.log
+*.cdslck
+*.psf/
+*.ahdlSimDB/
+*.asv
