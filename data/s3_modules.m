@@ -1,6 +1,6 @@
-% Per-module figures of the post-layout core S3_core7. Run inside data.
+% Per-module figures of the post-layout core S3_core8. Run inside data.
 %   s3_cdac_map.png    unit-capacitor assignment of one CDAC array (s3_cdac_map.csv)
-%   s3_conversion.png  one post-layout conversion: top plates, comparator outputs, bit latches (s3_wave.csv)
+%   s3_conversion.png  one post-layout conversion: bottom plates, top plates, comparator outputs, bit latches (s3_wave.csv)
 %   s3_logic_metrics.csv  comparator decision delay and latch delay of the 11 decisions
 blue=[37 125 224]/255; orange=[244 114 48]/255; aqua=[0 184 148]/255;
 ink=[.1 .1 .1]; soft=[.4 .4 .4]; grid=[.9 .9 .9];
@@ -10,37 +10,37 @@ opts=detectImportOptions('s3_cdac_map.csv','Delimiter',',');
 opts=setvartype(opts,{'kind','label'},'string');
 M=readtable('s3_cdac_map.csv',opts);
 M.label(ismissing(M.label))="";
-kinds=["S","M","L","B","C","D"];
-names=["input sampling group, 65 units","DAC MSB segment 32..1, 63 units","DAC LSB segment 16..2, 30 units", ...
-    "bridge, 2 units","tied to Vcm, 2 units","grounded dummy, 72 units"];
-face=[blue;orange;aqua;1 1 1;1 1 1;.89 .89 .89];
-assert(isequal([sum(M.kind=="S") sum(M.kind=="M") sum(M.kind=="L") sum(M.kind=="B") sum(M.kind=="C") sum(M.kind=="D")],[65 63 30 2 2 72]))
-fig=figure('Visible','off','Color','w','Position',[100 100 980 900]);
-ax=axes(fig,'Position',[.07 .07 .62 .86]); hold(ax,'on')
-h=gobjects(1,6);
-for k=1:6
+kinds=["M","L","B","T","D"];
+names=["MSB segment 32..1, 63 units","LSB segment 16..2, 30 units","bridge 2C, 2 units", ...
+    "1C + 1C at the LSB end, 2 units","grounded dummy, 65 units"];
+face=[blue;orange;aqua;1 1 1;.89 .89 .89];
+assert(isequal([sum(M.kind=="M") sum(M.kind=="L") sum(M.kind=="B") sum(M.kind=="T") sum(M.kind=="D")],[63 30 2 2 65]))
+fig=figure('Visible','off','Color','w','Position',[100 100 900 900]);
+ax=axes(fig,'Position',[.07 .07 .5 .86]); hold(ax,'on')
+for k=1:5
     T=M(M.kind==kinds(k),:);
     for j=1:height(T)
-        edge='w'; if any(kinds(k)==["B","C"]), edge=soft; end
-        h(k)=rectangle(ax,'Position',[T.col(j)+.04 T.row(j)+.04 .92 .92],'FaceColor',face(k,:),'EdgeColor',edge,'LineWidth',.75);
+        edge='w'; if kinds(k)=="T", edge=soft; end
+        rectangle(ax,'Position',[T.col(j)+.04 T.row(j)+.04 .92 .92],'FaceColor',face(k,:),'EdgeColor',edge,'LineWidth',.75);
         text(ax,T.col(j)+.5,T.row(j)+.5,char(T.label(j)),'HorizontalAlignment','center','FontSize',10,'Color',ink)
     end
 end
-axis(ax,'equal'); xlim(ax,[0 13]); ylim(ax,[0 18]); ax.Box='off'; ax.TickLength=[0 0];
-ax.XTick=.5:1:12.5; ax.XTickLabel=0:12; ax.YTick=.5:1:17.5; ax.YTickLabel=0:17; ax.FontSize=10;
+axis(ax,'equal'); xlim(ax,[0 9]); ylim(ax,[0 18]); ax.Box='off'; ax.TickLength=[0 0];
+ax.XTick=.5:1:8.5; ax.XTickLabel=0:8; ax.YTick=.5:1:17.5; ax.YTickLabel=0:17; ax.FontSize=10;
 ax.XColor=soft; ax.YColor=soft;
-xlabel(ax,'column  (0 = next to the logic, 12 = outer edge)','Color',ink)
+xlabel(ax,'column  (0 = next to the logic, 8 = outer edge)','Color',ink)
 ylabel(ax,'row  (0 = bottom)','Color',ink)
-title(ax,'CDAC array, one side: 13 x 18 identical 6.16 fF unit capacitors','FontSize',12,'FontWeight','normal','Color',ink)
-lg=axes(fig,'Position',[.71 .07 .28 .86],'Visible','off'); xlim(lg,[0 1]); ylim(lg,[0 1]); hold(lg,'on')
-for k=1:6
+title(ax,'CDAC array, one side: 9 x 18 identical 6.16 fF unit capacitors','FontSize',12,'FontWeight','normal','Color',ink)
+lg=axes(fig,'Position',[.6 .07 .39 .86],'Visible','off'); xlim(lg,[0 1]); ylim(lg,[0 1]); hold(lg,'on')
+for k=1:5
     y=.78-.07*(k-1);
-    edge='w'; if any(kinds(k)==["B","C"]), edge=soft; end
-    rectangle(lg,'Position',[.02 y-.02 .07 .04],'FaceColor',face(k,:),'EdgeColor',edge,'LineWidth',.75);
-    text(lg,.12,y,names(k),'FontSize',10,'Color',ink,'VerticalAlignment','middle')
+    edge='w'; if kinds(k)=="T", edge=soft; end
+    rectangle(lg,'Position',[.02 y-.02 .06 .04],'FaceColor',face(k,:),'EdgeColor',edge,'LineWidth',.75);
+    text(lg,.11,y,names(k),'FontSize',10,'Color',ink,'VerticalAlignment','middle')
 end
-text(lg,.02,.86,{'S = bottom plate takes the input','number = units in that DAC group'},'FontSize',10,'Color',soft)
-text(lg,.02,.34,{'162 active + 72 dummy = 234 units','Dummies fill the blanks and form','the outer ring; both plates grounded.'},'FontSize',10,'Color',soft,'VerticalAlignment','top')
+text(lg,.02,.88,{'number = units in that group','Cb = bridge between the two segments'},'FontSize',10,'Color',soft)
+text(lg,.02,.41,{'All 97 active units sample the input','on their bottom plates; there is no','separate sampling capacitor. The','1C + 1C units are sampled but never','switched.','', ...
+    '97 active + 65 dummy = 162 units.','Dummies fill the blanks and form the','outer ring; both plates grounded.'},'FontSize',10,'Color',soft,'VerticalAlignment','top')
 exportgraphics(fig,'s3_cdac_map.png','Resolution',170)
 close(fig)
 
@@ -63,27 +63,46 @@ writetable(Tm,'s3_logic_metrics.csv')
 disp(Tm)
 fprintf('comparator delay %d..%d ps, latch delay %d..%d ps\n',round(min(dcmp)),round(max(dcmp)),round(min(dlat)),round(max(dlat)))
 
-fig=figure('Visible','off','Color','w','Position',[100 100 1120 820]);
-tl=tiledlayout(fig,7,1,'TileSpacing','compact','Padding','compact');
+fig=figure('Visible','off','Color','w','Position',[100 100 1120 940]);
+tl=tiledlayout(fig,9,1,'TileSpacing','compact','Padding','compact');
 x0=100; x1=200;
+k=find(t>=112,1);
+% bottom plates of the largest group
+ax0=nexttile(tl,1,[2 1]); hold(ax0,'on')
+patch(ax0,[100.6 124.1 124.1 100.6],[-.08 -.08 1.3 1.3],[.94 .94 .94],'EdgeColor','none')
+plot(ax0,t,W.inn,'--','Color',soft,'LineWidth',.9)
+plot(ax0,t,W.inp,'--','Color',soft,'LineWidth',.9)
+plot(ax0,t,W.lo0,'Color',blue,'LineWidth',1.5)
+plot(ax0,t,W.hi0,'Color',orange,'LineWidth',1.5)
+text(ax0,112,W.lo0(k)-.13,'lo0 follows inn','HorizontalAlignment','center','Color',ink,'FontSize',10)
+text(ax0,112,W.hi0(k)+.13,'hi0 follows inp','HorizontalAlignment','center','Color',ink,'FontSize',10)
+text(ax0,199.5,W.inp(end)-.11,'inp','HorizontalAlignment','right','Color',soft,'FontSize',10)
+text(ax0,199.5,W.inn(end)+.11,'inn','HorizontalAlignment','right','Color',soft,'FontSize',10)
+text(ax0,126,.67,'Vcm','Color',ink,'FontSize',10,'HorizontalAlignment','center')
+text(ax0,165,.55,'after decision 0: VDD or VSS','HorizontalAlignment','center','Color',soft,'FontSize',10)
+ylim(ax0,[-.08 1.3]); ax0.YTick=[0 .55 1.1]; ylabel(ax0,'bottom plates (V)')
+title(ax0,'One post-layout conversion of S3_core8  |  TT, 1.1 V, capacitive PEX  |  sample 1 of the evaluation sequence','FontSize',12,'FontWeight','normal','Color',ink,'Interpreter','none')
 % top plates
-ax1=nexttile(tl,1,[3 1]); hold(ax1,'on')
-patch(ax1,[100.1 124.1 124.1 100.1],[.38 .38 .72 .72],[.94 .94 .94],'EdgeColor','none')
-text(ax1,112,.705,'sample','HorizontalAlignment','center','Color',soft,'FontSize',10)
-text(ax1,162,.705,'11 decisions, 6.5 ns each','HorizontalAlignment','center','Color',soft,'FontSize',10)
+ax1=nexttile(tl,3,[2 1]); hold(ax1,'on')
+ya=min([W.ip;W.im])-.06; yb=max([W.ip;W.im])+.1;
+patch(ax1,[100.1 123.1 123.1 100.1],[ya ya yb yb],[.94 .94 .94],'EdgeColor','none')
+text(ax1,112,yb-.045,'sample: top plates at Vcm','HorizontalAlignment','center','Color',soft,'FontSize',10)
+text(ax1,162,yb-.045,'11 decisions, 6.5 ns each','HorizontalAlignment','center','Color',soft,'FontSize',10)
 plot(ax1,t,W.ip,'Color',blue,'LineWidth',1.5)
 plot(ax1,t,W.im,'Color',orange,'LineWidth',1.5)
-text(ax1,125.3,.705,'ip','Color',ink,'FontSize',10); text(ax1,125.3,.405,'im','Color',ink,'FontSize',10)
-ylim(ax1,[.38 .72]); ylabel(ax1,'top plates (V)')
-title(ax1,'One post-layout conversion of S3_core7  |  TT, 1.1 V, capacitive PEX  |  sample 1 of the evaluation sequence','FontSize',12,'FontWeight','normal','Color',ink,'Interpreter','none')
+k=find(t>=126,1);
+text(ax1,126,W.ip(k)+.045*sign(W.ip(k)-W.im(k)),'ip','Color',ink,'FontSize',10,'HorizontalAlignment','center')
+text(ax1,126,W.im(k)-.045*sign(W.ip(k)-W.im(k)),'im','Color',ink,'FontSize',10,'HorizontalAlignment','center')
+ylim(ax1,[ya yb]); ylabel(ax1,'top plates (V)')
 % comparator outputs
-ax2=nexttile(tl,4,[1 1]); hold(ax2,'on')
+ax2=nexttile(tl,5,[1 1]); hold(ax2,'on')
 plot(ax2,t,W.dp,'Color',blue,'LineWidth',1.2)
 plot(ax2,t,W.dn,'Color',orange,'LineWidth',1.2)
 ylim(ax2,[-.1 1.55]); ax2.YTick=[0 1.1]; ylabel(ax2,'cmp out (V)')
-text(ax2,129.6,1.33,'dp','Color',ink,'FontSize',10,'HorizontalAlignment','center'); text(ax2,142.6,1.33,'dn','Color',ink,'FontSize',10,'HorizontalAlignment','center')
+kp=find(W.dp>.55,1); kn=find(W.dn>.55,1);
+text(ax2,t(kp)+2,1.33,'dp','Color',ink,'FontSize',10,'HorizontalAlignment','center'); text(ax2,t(kn)+2,1.33,'dn','Color',ink,'FontSize',10,'HorizontalAlignment','center')
 % bit latches as a raster, a0 on top
-ax3=nexttile(tl,5,[3 1]); hold(ax3,'on')
+ax3=nexttile(tl,6,[4 1]); hold(ax3,'on')
 for i=0:10
     y=10-i;
     plot(ax3,t,y+.7*W.("a"+i)/1.1,'Color',blue,'LineWidth',1.1)
@@ -93,11 +112,11 @@ end
 ylim(ax3,[-.2 11.9]); ax3.YTick=(0:10)+.3; ax3.YTickLabel="a"+string(10:-1:0);
 ylabel(ax3,'bit latches'); xlabel(ax3,'time (ns)')
 text(ax3,101,11.4,'a (blue) and its complement b (orange) for each decision; the latched value of a is printed at the right','Color',soft,'FontSize',10,'Interpreter','none')
-for ax=[ax1 ax2 ax3]
+for ax=[ax0 ax1 ax2 ax3]
     xlim(ax,[x0 x1]); ax.Box='off'; ax.FontSize=10; ax.XColor=soft; ax.YColor=soft; ax.GridColor=grid; ax.GridAlpha=1;
     ax.XGrid='on'; ax.TickDir='out'; ax.Layer='bottom'; ax.YLabel.Color=ink; ax.XLabel.Color=ink;
 end
-ax1.XTickLabel=[]; ax2.XTickLabel=[];
+ax0.XTickLabel=[]; ax1.XTickLabel=[]; ax2.XTickLabel=[];
 exportgraphics(fig,'s3_conversion.png','Resolution',170)
 close(fig)
 

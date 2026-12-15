@@ -1,4 +1,4 @@
-% TT C-PEX post-layout bit streams of S3_core7. Run inside data.
+% TT C-PEX post-layout bit streams of S3_core8 (and the pre-layout ones as a reference). Run inside data.
 % Digital weight calibration, not machine learning: the offset and the 11 bit
 % weights are solved by least squares from one post-layout run (calibration
 % sequence) and applied unchanged to a second, independent post-layout run
@@ -6,20 +6,7 @@
 fs=10e6; osr=8;
 cal=loadBits('s3_cal.csv',128,3,1.075,37);
 ev=loadBits('s3_eval.csv',256,13,1.07,11);
-% Estimate sampling phase from the calibration tone. Jointly fit the quadrature
-% term and all bit coefficients with the in-phase coefficient fixed.
-theta=2*pi*3*(0:127)'/128 + deg2rad(37);
-A=[ones(128,1),cal,-cos(theta)];
-% With a7 = 1-a6 only the offset and weight difference are identifiable.
-keep=true(1,13);
-if all(cal(:,7)+cal(:,8)==1)
-    assert(all(ev(:,7)+ev(:,8)==1),'Complement constraint failed on evaluation stream')
-    keep(9)=false; % absorb a7 in offset and a6, force coefficient of a7 to zero
-end
-assert(rank(A(:,keep))==nnz(keep))
-p=zeros(13,1);
-p(keep)=A(:,keep)\sin(theta);
-beta=p(1:12)*1.075/hypot(1,p(13));
+beta=weights(cal,ev);
 writetable(table(["offset";"a"+string((0:10)')],beta), 's3_weights.csv')
 rows=["binary_in_band";"calibrated_in_band";"calibrated_Nyquist"];
 [M,db,after,wide]=report(ev,beta,osr);
@@ -32,6 +19,12 @@ if isfile('s3_eval_noise.csv')
     evn=loadBits('s3_eval_noise.csv',256,13,1.07,11);
     [Mn,db,after,wide]=report(evn,beta,osr);
     M=[Mn;M]; names=[cellstr("noise_on_"+rows);names]; noise="on";
+end
+if isfile('s3_pre_cal.csv')
+    % Schematic netlist before layout: the same two sequences, with its own weights.
+    pc=loadBits('s3_pre_cal.csv',128,3,1.075,37);
+    pe=loadBits('s3_pre_eval.csv',256,13,1.07,11);
+    M=[M;report(pe,weights(pc,pe),osr)]; names=[names;cellstr("pre_layout_"+rows)];
 end
 T=array2table(M,'VariableNames',{'SNDR_dB','ENOB_bits','SNR_dB','SFDR_dBc'},'RowNames',names);
 disp(T)
@@ -59,6 +52,22 @@ end
 text(1.72,-7,label,'VerticalAlignment','top','FontSize',12,'BackgroundColor','white','Margin',10)
 exportgraphics(fig,'s3_fft.png','Resolution',180)
 close(fig)
+function beta=weights(cal,ev)
+% Estimate sampling phase from the calibration tone. Jointly fit the quadrature
+% term and all bit coefficients with the in-phase coefficient fixed.
+theta=2*pi*3*(0:127)'/128 + deg2rad(37);
+A=[ones(128,1),cal,-cos(theta)];
+% With a7 = 1-a6 only the offset and weight difference are identifiable.
+keep=true(1,13);
+if all(cal(:,7)+cal(:,8)==1)
+    assert(all(ev(:,7)+ev(:,8)==1),'Complement constraint failed on evaluation stream')
+    keep(9)=false; % absorb a7 in offset and a6, force coefficient of a7 to zero
+end
+assert(rank(A(:,keep))==nnz(keep))
+p=zeros(13,1);
+p(keep)=A(:,keep)\sin(theta);
+beta=p(1:12)*1.075/hypot(1,p(13));
+end
 function [M,db,after,wide]=report(bits,beta,osr)
 y=[ones(size(bits,1),1),bits]*beta;
 raw=bits*2.^(10:-1:0)';
