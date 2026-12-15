@@ -1,0 +1,87 @@
+% TT C-PEX post-layout bit streams of S3_core7. Run inside data.
+% Digital weight calibration, not machine learning: the offset and the 11 bit
+% weights are solved by least squares from one post-layout run (calibration
+% sequence) and applied unchanged to a second, independent post-layout run
+% (evaluation sequence) that is the only one used for the FFT and the metrics.
+fs=10e6; osr=8;
+cal=loadBits('s3_cal.csv',128,3,1.075,37);
+ev=loadBits('s3_eval.csv',256,13,1.07,11);
+% Estimate sampling phase from the calibration tone. Jointly fit the quadrature
+% term and all bit coefficients with the in-phase coefficient fixed.
+theta=2*pi*3*(0:127)'/128 + deg2rad(37);
+A=[ones(128,1),cal,-cos(theta)];
+% With a7 = 1-a6 only the offset and weight difference are identifiable.
+keep=true(1,13);
+if all(cal(:,7)+cal(:,8)==1)
+    assert(all(ev(:,7)+ev(:,8)==1),'Complement constraint failed on evaluation stream')
+    keep(9)=false; % absorb a7 in offset and a6, force coefficient of a7 to zero
+end
+assert(rank(A(:,keep))==nnz(keep))
+p=zeros(13,1);
+p(keep)=A(:,keep)\sin(theta);
+beta=p(1:12)*1.075/hypot(1,p(13));
+writetable(table(["offset";"a"+string((0:10)')],beta), 's3_weights.csv')
+rows=["binary_in_band";"calibrated_in_band";"calibrated_Nyquist"];
+[M,db,after,wide]=report(ev,beta,osr);
+names=cellstr("noise_off_"+rows); quiet=after; noise="off";
+if isfile('s3_eval_noise.csv')
+    % Same evaluation sequence simulated with Spectre transient noise, so it
+    % contains comparator and kT/C noise on top of the layout offset. The
+    % weights still come from the noise-free calibration sequence. This is the
+    % stream that is plotted.
+    evn=loadBits('s3_eval_noise.csv',256,13,1.07,11);
+    [Mn,db,after,wide]=report(evn,beta,osr);
+    M=[Mn;M]; names=[cellstr("noise_on_"+rows);names]; noise="on";
+end
+T=array2table(M,'VariableNames',{'SNDR_dB','ENOB_bits','SNR_dB','SFDR_dBc'},'RowNames',names);
+disp(T)
+writetable(T,'s3_metrics.csv','WriteRowNames',true)
+fig=figure('Visible','off','Color','w','Position',[100 100 1120 620]);
+f=(0:128)*fs/256/1e6;
+hold on
+patch([0 .625 .625 0],[-115 -115 5 5],[.87 .95 .96],'EdgeColor','none')
+stem(f(2:end),db(2:end),'Marker','none','Color',[.1 .34 .56],'BaseValue',-115)
+plot(f(14),0,'o','MarkerFaceColor',[.86 .35 .13],'MarkerEdgeColor','none')
+xline(.625,'--','625 kHz','LabelVerticalAlignment','bottom')
+xlim([0 5])
+ylim([-115 5])
+grid on
+set(gca,'FontSize',12)
+xlabel('Frequency (MHz)')
+ylabel('Power per bin (dBc)')
+title('Bridge SAR ADC post-layout  |  Digitally calibrated output  |  TT, 1.1 V, capacitive PEX')
+subtitle(sprintf('10 MS/s   ·   OSR 8   ·   507.8125 kHz input   ·   256 samples   ·   transient noise %s',noise))
+label=sprintf(['0–625 kHz   |   ENOB %.3f bits\nSNDR %.2f dB     SNR %.2f dB     SFDR %.2f dBc\n' ...
+    'Nyquist   |   ENOB %.3f bits     SNDR %.2f dB'],after(2),after(1),after(3),after(4),wide(2),wide(1));
+if noise=="on"
+    label=sprintf('%s\nTransient noise off, 0–625 kHz   |   ENOB %.3f bits     SNDR %.2f dB',label,quiet(2),quiet(1));
+end
+text(1.72,-7,label,'VerticalAlignment','top','FontSize',12,'BackgroundColor','white','Margin',10)
+exportgraphics(fig,'s3_fft.png','Resolution',180)
+close(fig)
+function [M,db,after,wide]=report(bits,beta,osr)
+y=[ones(size(bits,1),1),bits]*beta;
+raw=bits*2.^(10:-1:0)';
+[before,~]=metrics(raw,13,osr);
+[after,db]=metrics(y,13,osr);
+[wide,~]=metrics(y,13,1);
+M=[before;after;wide];
+end
+function bits=loadBits(path,n,k,amp,phase)
+T=readmatrix(path);
+assert(isequal(size(T),[n,24]) && isequal(T(:,1),(0:n-1)'))
+assert(max(abs(T(:,2)-amp*sin(2*pi*k*(T(:,1)+.99)/n+deg2rad(phase))))<1e-5)
+bits=T(:,3:13);
+assert(all(bits+T(:,14:24)==1,'all') && all(bits==0 | bits==1,'all'))
+end
+function [out,db]=metrics(y,k,osr)
+n=numel(y);
+z=abs(fft(y-mean(y))).^2;
+z=z(1:n/2+1); z(end)=z(end)/2;
+db=10*log10(max(z/z(k+1),1e-15));
+band=setdiff(1:n/(2*osr),k);
+h=mod((2:10)*k,n);
+noise=setdiff(band,min(h,n-h));
+sndr=10*log10(z(k+1)/sum(z(band+1)));
+out=[sndr,(sndr-1.76)/6.02,10*log10(z(k+1)/sum(z(noise+1))),-max(db(band+1))];
+end
