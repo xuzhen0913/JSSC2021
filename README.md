@@ -62,8 +62,8 @@ The final cell is `S3_core11`, with 31 ports. Its devices, placement and routing
 | `VINP`, `VINN` | analog input | Differential input, sampled directly on the bottom plates of the CDAC |
 | `VCM` | reference input | Common-mode reference, 0.55 V |
 | `VDD`, `VSS` | supply | 1.1 V supply and ground, also the positive and negative references of the CDAC |
-| `RST` | digital input | While high, the top plates are tied to VCM and the latches and the sequencer are cleared. The falling edge is the sampling instant |
-| `ACQ` | digital input | While high, the bottom plates are tied to the input through the input switches |
+| `CLKS1` | digital input | Sampling clock 1. While high, the top plates are tied to VCM and the latches and the sequencer are cleared. The falling edge is the sampling instant |
+| `CLKS2` | digital input | Sampling clock 2. While high, the bottom plates are tied to the input through the input switches. It rises 0.5 ns and falls 1 ns after `CLKS1` |
 | `CLK` | digital input | Comparator clock, 11 pulses per conversion |
 | `TP0`–`TP5`, `TN0`–`TN5` | digital input | Offset trim codes for the two sides of the comparator, active low |
 | `D10`–`D0` | digital output | Results of the 11 decisions. `D10` is the first decision, the MSB. `D10` is 1 when `VINP` is above `VINN` |
@@ -221,7 +221,7 @@ The latch of each decision must open for exactly one comparison. Earlier version
 3. The comparator returns to reset. An idle detector sees `CLK` low and both comparator outputs low.
 4. Stage 0 sees "my bit is stored" and "comparator idle", closes latch 0 and hands the token to stage 1.
 
-The handover waits for the comparator to be idle, so one comparator pulse can never fall through two latches. The testbench now supplies only the comparator clock, the sampling signal and the reset.
+The handover waits for the comparator to be idle, so one comparator pulse can never fall through two latches. The testbench now supplies only the comparator clock `CLK` and the two sampling clocks `CLKS1` and `CLKS2`.
 
 | Item | Value |
 | --- | --- |
@@ -279,7 +279,7 @@ From the four combined sets on the C + CC netlist, transient noise adds about 0.
 
 - ENOB is simulated at TT, 27 °C only. The other four corners are checked for correct conversion, not for ENOB. No temperature or supply sweeps.
 - Monte Carlo covers comparator mismatch only, not CDAC capacitor mismatch or the whole ADC.
-- The comparator clock, the sampling signal and the reset still come from the testbench. No on-chip calibration logic, no noise shaping.
+- The comparator clock `CLK` and the two sampling clocks `CLKS1` and `CLKS2` still come from the testbench. No on-chip calibration logic, no noise shaping.
 - The input switches are plain transmission gates without bootstrapping, and the testbench drives them from an ideal voltage source.
 
 ## Files
