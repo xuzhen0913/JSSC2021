@@ -1,4 +1,7 @@
-% TT post-layout bit streams of S3_core10 (and the pre-layout ones as a reference). Run inside data.
+% TT post-layout bit streams of the SAR core (and the pre-layout ones as a reference). Run inside data.
+% The streams were simulated on S3_core10; S3_core11 is the same circuit and layout with the final port list.
+% Every file holds the 11 output bits D10..D0 of the core (D10 = first decision = MSB, D10 = 1 for VINP > VINN).
+% The analogue value is rebuilt from these 11 bits alone.
 % s3_cal / s3_eval / s3_eval_noise*  netlist with parasitic capacitance and coupling capacitance (C + CC): the
 %                                    standard for performance numbers; it is fast, so the noisy sequence is
 %                                    repeated with several sets of noise seeds
@@ -12,7 +15,7 @@ fs=10e6; osr=8;
 cal=loadBits('s3_cal.csv',128,3,1.075,37);
 ev=loadBits('s3_eval.csv',256,13,1.07,11);
 beta=weights(cal,ev);
-writetable(table(["offset";"a"+string((0:10)')],beta), 's3_weights.csv')
+writetable(table(["offset";"D"+string((10:-1:0)')],beta), 's3_weights.csv')
 rows=["binary_in_band";"calibrated_in_band";"calibrated_Nyquist"];
 [M,db,after,wide]=report(ev,beta,osr);
 names=cellstr("noise_off_"+rows); quiet=after; noise="off";
@@ -90,11 +93,11 @@ function beta=weights(cal,ev)
 % term and all bit coefficients with the in-phase coefficient fixed.
 theta=2*pi*3*(0:127)'/128 + deg2rad(37);
 A=[ones(128,1),cal,-cos(theta)];
-% With a7 = 1-a6 only the offset and weight difference are identifiable.
+% Columns 7 and 8 are D4 and D3. With D3 = 1-D4 only the offset and weight difference are identifiable.
 keep=true(1,13);
 if all(cal(:,7)+cal(:,8)==1)
     assert(all(ev(:,7)+ev(:,8)==1),'Complement constraint failed on evaluation stream')
-    keep(9)=false; % absorb a7 in offset and a6, force coefficient of a7 to zero
+    keep(9)=false; % absorb D3 in offset and D4, force coefficient of D3 to zero
 end
 assert(rank(A(:,keep))==nnz(keep))
 p=zeros(13,1);
@@ -110,11 +113,13 @@ raw=bits*2.^(10:-1:0)';
 M=[before;after;wide];
 end
 function bits=loadBits(path,n,k,amp,phase)
-T=readmatrix(path);
-assert(isequal(size(T),[n,24]) && isequal(T(:,1),(0:n-1)'))
-assert(max(abs(T(:,2)-amp*sin(2*pi*k*(T(:,1)+.99)/n+deg2rad(phase))))<1e-5)
-bits=T(:,3:13);
-assert(all(bits+T(:,14:24)==1,'all') && all(bits==0 | bits==1,'all'))
+% bits(:,1) = D10 (MSB) ... bits(:,11) = D0
+T=readtable(path);
+assert(isequal(string(T.Properties.VariableNames),["sample","vin99","D"+string(10:-1:0)]))
+assert(height(T)==n && isequal(T.sample,(0:n-1)'))
+assert(max(abs(T.vin99-amp*sin(2*pi*k*(T.sample+.99)/n+deg2rad(phase))))<1e-5)
+bits=T{:,3:13};
+assert(all(bits==0 | bits==1,'all'))
 end
 function [out,db]=metrics(y,k,osr)
 n=numel(y);

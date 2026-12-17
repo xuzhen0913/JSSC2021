@@ -53,6 +53,23 @@ flowchart LR
   CAL --> OUT["Output code"]
 ```
 
+## Ports
+
+The final cell is `S3_core11`, with 31 ports. Its devices, placement and routing are identical to `S3_core10`. Only the port list differs: the names are in upper case and a single group of digital outputs is brought out. All simulation data in this document was obtained on `S3_core10`.
+
+| Port | Direction | Role |
+| --- | --- | --- |
+| `VINP`, `VINN` | analog input | Differential input, sampled directly on the bottom plates of the CDAC |
+| `VCM` | reference input | Common-mode reference, 0.55 V |
+| `VDD`, `VSS` | supply | 1.1 V supply and ground, also the positive and negative references of the CDAC |
+| `RST` | digital input | While high, the top plates are tied to VCM and the latches and the sequencer are cleared. The falling edge is the sampling instant |
+| `ACQ` | digital input | While high, the bottom plates are tied to the input through the input switches |
+| `CLK` | digital input | Comparator clock, 11 pulses per conversion |
+| `TP0`–`TP5`, `TN0`–`TN5` | digital input | Offset trim codes for the two sides of the comparator, active low |
+| `D10`–`D0` | digital output | Results of the 11 decisions. `D10` is the first decision, the MSB. `D10` is 1 when `VINP` is above `VINN` |
+
+Each bit latch also has a complementary output. It is used only inside the core and is not a port. The analog value is rebuilt from `D10`–`D0` alone.
+
 ## Tools and automated flow
 
 | Tool | Runs on | Role |
@@ -172,21 +189,21 @@ The paper does not say whether the last two 1C capacitors are switched. This des
 
 ![Layout of the P-side capacitor array and its routing](data/s3_layout_cdac.png)
 
-**Calibration** The LSB segment is attenuated through the bridge capacitor, and the parasitic capacitance on its top plate changes the LSB weights by a few percent. Plain binary decoding therefore gives only 8.803 bit. The output is written as a weighted sum of the 11 decisions. The weights are solved by least squares against a known sine in a calibration sequence and then applied unchanged to a separate evaluation sequence.
+**Calibration** The LSB segment is attenuated through the bridge capacitor, and the parasitic capacitance on its top plate changes the LSB weights by a few percent. Plain binary decoding therefore gives only 8.803 bit. The output is written as a weighted sum of the 11 bits `D10`–`D0`. The weights are solved by least squares against a known sine in a calibration sequence and then applied unchanged to a separate evaluation sequence.
 
-| Decision | Ideal weight | Extracted weight | Deviation |
+| Output bit | Ideal weight | Extracted weight | Deviation |
 | --- | ---: | ---: | ---: |
-| a0 | 32.000 | 32.000 | reference |
-| a1 | 16.000 | 15.927 | −0.5% |
-| a2 | 8.000 | 7.974 | −0.3% |
-| a3 | 4.000 | 3.983 | −0.4% |
-| a4 | 2.000 | 2.027 | +1.3% |
-| a5 | 1.000 | 1.002 | +0.2% |
-| a6 | 0.941 | 0.954 | +1.4% |
-| a7 | 0.471 | 0.482 | +2.5% |
-| a8 | 0.235 | 0.228 | −2.9% |
-| a9 | 0.118 | 0.118 | +0.5% |
-| a10 | 0.059 | 0.067 | +14.0% |
+| D10 | 32.000 | 32.000 | reference |
+| D9 | 16.000 | 15.927 | −0.5% |
+| D8 | 8.000 | 7.974 | −0.3% |
+| D7 | 4.000 | 3.983 | −0.4% |
+| D6 | 2.000 | 2.027 | +1.3% |
+| D5 | 1.000 | 1.002 | +0.2% |
+| D4 | 0.941 | 0.954 | +1.4% |
+| D3 | 0.471 | 0.482 | +2.5% |
+| D2 | 0.235 | 0.228 | −2.9% |
+| D1 | 0.118 | 0.118 | +0.5% |
+| D0 | 0.059 | 0.067 | +14.0% |
 
 | Evaluation sequence, in band | ENOB | SNDR |
 | --- | ---: | ---: |
@@ -201,7 +218,7 @@ The latch of each decision must open for exactly one comparison. Earlier version
 
 1. Reset puts the token in stage 0, so only latch 0 is open.
 2. The comparator fires and latch 0 stores the result.
-3. The comparator returns to reset. An idle detector sees clk low and both outputs low.
+3. The comparator returns to reset. An idle detector sees `CLK` low and both comparator outputs low.
 4. Stage 0 sees "my bit is stored" and "comparator idle", closes latch 0 and hands the token to stage 1.
 
 The handover waits for the comparator to be idle, so one comparator pulse can never fall through two latches. The testbench now supplies only the comparator clock, the sampling signal and the reset.
@@ -213,7 +230,7 @@ The handover waits for the comparator to be idle, so one comparator pulse can ne
 | Time per decision | 6.5 ns |
 | Latch delay (comparator output to latch output, TT) | 104–119 ps |
 | Token ready before the next clock edge (TT) | 2202–2228 ps |
-| Functional check | All outputs complementary and at valid levels in 2,088 post-layout conversions |
+| Functional check | In 2,088 post-layout conversions every output is at a valid level and is the exact complement of its internal counterpart |
 
 The interconnect of this block is long, so its timing was checked on the extracted netlist in all five corners. Each corner runs 8 full conversions. "Race margin" is the time between the latch output and the earliest moment the token could move on; "token margin" is the time the next token is ready before the next clock edge. Both must stay positive. "Code error" compares the output codes, decoded with nominal weights, with the sampled input. Its unit is one unit capacitor, so a wrong decision in the MSB segment would show up as 1 or more.
 
