@@ -1,4 +1,9 @@
-% TT C-PEX post-layout bit streams of S3_core8 (and the pre-layout ones as a reference). Run inside data.
+% TT post-layout bit streams of S3_core10 (and the pre-layout ones as a reference). Run inside data.
+% s3_cal / s3_eval / s3_eval_noise*  netlist with parasitic capacitance and coupling capacitance (C + CC): the
+%                                    standard for performance numbers; it is fast, so the noisy sequence is
+%                                    repeated with several sets of noise seeds
+% s3_rc_cal / s3_rc_eval / s3_rc_eval_noise  the same sequences on the netlist that also has the parasitic
+%                                    resistance (R + C + CC), kept as a cross-check
 % Digital weight calibration, not machine learning: the offset and the 11 bit
 % weights are solved by least squares from one post-layout run (calibration
 % sequence) and applied unchanged to a second, independent post-layout run
@@ -19,6 +24,28 @@ if isfile('s3_eval_noise.csv')
     evn=loadBits('s3_eval_noise.csv',256,13,1.07,11);
     [Mn,db,after,wide]=report(evn,beta,osr);
     M=[Mn;M]; names=[cellstr("noise_on_"+rows);names]; noise="on";
+    % further sets of noise seeds: one in-band row each, then all sets together (noise powers averaged)
+    sets=Mn(2,:);
+    for j=1:9
+        file=sprintf('s3_eval_noise%d.csv',j);
+        if ~isfile(file), break, end
+        Mj=report(loadBits(file,256,13,1.07,11),beta,osr);
+        sets=[sets;Mj(2,:)]; M=[M;Mj(2,:)]; names=[names;{sprintf('noise_on_set%d_calibrated_in_band',j)}];
+    end
+    if size(sets,1)>1
+        pw=@(c) -10*log10(mean(10.^(-sets(:,c)/10)));
+        M=[M;pw(1),(pw(1)-1.76)/6.02,pw(3),min(sets(:,4))]; names=[names;{'noise_on_all_sets_calibrated_in_band'}];
+    end
+end
+rc=[];
+if exist('sets','var') && size(sets,1)>1, allsets=M(end,:); else, allsets=[]; end
+if isfile('s3_rc_cal.csv')
+    % cross-check on the R + C + CC netlist, with its own weights
+    rcal=loadBits('s3_rc_cal.csv',128,3,1.075,37);
+    rev=loadBits('s3_rc_eval.csv',256,13,1.07,11);
+    rbeta=weights(rcal,rev);
+    Mr=report(rev,rbeta,osr); Mrn=report(loadBits('s3_rc_eval_noise.csv',256,13,1.07,11),rbeta,osr);
+    M=[M;Mrn;Mr]; names=[names;cellstr("rc_noise_on_"+rows);cellstr("rc_noise_off_"+rows)]; rc=[Mrn(2,:);Mr(2,:)];
 end
 if isfile('s3_pre_cal.csv')
     % Schematic netlist before layout: the same two sequences, with its own weights.
@@ -42,14 +69,20 @@ grid on
 set(gca,'FontSize',12)
 xlabel('Frequency (MHz)')
 ylabel('Power per bin (dBc)')
-title('Bridge SAR ADC post-layout  |  Digitally calibrated output  |  TT, 1.1 V, capacitive PEX')
+title('Bridge SAR ADC post-layout  |  Digitally calibrated output  |  TT, 1.1 V, C + CC extraction')
 subtitle(sprintf('10 MS/s   ·   OSR 8   ·   507.8125 kHz input   ·   256 samples   ·   transient noise %s',noise))
 label=sprintf(['0–625 kHz   |   ENOB %.3f bits\nSNDR %.2f dB     SNR %.2f dB     SFDR %.2f dBc\n' ...
     'Nyquist   |   ENOB %.3f bits     SNDR %.2f dB'],after(2),after(1),after(3),after(4),wide(2),wide(1));
 if noise=="on"
     label=sprintf('%s\nTransient noise off, 0–625 kHz   |   ENOB %.3f bits     SNDR %.2f dB',label,quiet(2),quiet(1));
 end
-text(1.72,-7,label,'VerticalAlignment','top','FontSize',12,'BackgroundColor','white','Margin',10)
+if ~isempty(allsets)
+    label=sprintf('%s\n%d sets of noise seeds combined, 0–625 kHz   |   ENOB %.3f bits     SNDR %.2f dB',label,size(sets,1),allsets(2),allsets(1));
+end
+if ~isempty(rc)
+    label=sprintf('%s\nR + C + CC netlist, 0–625 kHz   |   ENOB %.3f bits     noise off %.3f bits',label,rc(1,2),rc(2,2));
+end
+text(1.3,-7,label,'VerticalAlignment','top','FontSize',12,'BackgroundColor','white','Margin',10)
 exportgraphics(fig,'s3_fft.png','Resolution',180)
 close(fig)
 function beta=weights(cal,ev)

@@ -1,4 +1,4 @@
-% Comparator S3_trim6 with 6-bit trim arrays, TT, 1.1 V, C-PEX. Run inside data.
+% Comparator S3_trim7 with 6-bit trim arrays, TT, 1.1 V, R + C extraction. Run inside data.
 lsb=2.2e6/1024;                      % uV, 10-bit LSB of a 2.2 V differential full scale
 blue=[.10 .34 .56]; orange=[.86 .35 .13]; gray=[.60 .60 .60];
 % 1. Input-referred noise from 256 noisy decisions at each of five inputs.
@@ -69,6 +69,6 @@ xlabel('Mismatch sample, sorted by untrimmed offset')
 ylabel('Input-referred offset (LSB)')
 title({'Mismatch Monte Carlo, trimmed sample by sample',sprintf('untrimmed sigma %.2f LSB (200 runs), trimmed max %.3f LSB',std(Mc.offset_uV)/lsb,max(abs(C.final_uV))/lsb)})
 legend({'+/-0.1 LSB target','Untrimmed','Trimmed'},'Location','northwest','Box','off')
-sgtitle('StrongARM comparator with 6-bit trim arrays  |  TT, 1.1 V, capacitive PEX','FontSize',13)
+sgtitle('StrongARM comparator with 6-bit trim arrays  |  TT, 1.1 V, R + C extraction','FontSize',13)
 exportgraphics(fig,'s3_comparator.png','Resolution',170)
 close(fig)
