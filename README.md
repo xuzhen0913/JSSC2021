@@ -252,7 +252,7 @@ After the last decision the node VX1 holds the residue `e[n]`, which is the quan
 The noise transfer function is
 
 $$
-\mathrm{NTF}(z) = \left(1 - a_1 z^{-1} + a_2 z^{-2}\right) \cdot \frac{1 - p\,z^{-1}}{1 - (p - c)\,z^{-1}}
+\mathrm{NTF}(z) = \left(1 - a_1 z^{-1} + a_2 z^{-2}\right) \cdot \frac{1 - p z^{-1}}{1 - (p - c) z^{-1}}
 $$
 
 The first factor comes from EF: `a1` and `a2` are the weights of the previous and the second-previous residue, ideally 2 and 1, which gives $`(1 - z^{-1})^2`$. The second factor comes from CIFF: `p` is the pole of the leaky integrator formed by CINT and CIIR, and `c` is the share of the amplified residue that is added to it in every conversion.
